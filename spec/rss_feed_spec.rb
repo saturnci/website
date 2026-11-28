@@ -1,59 +1,59 @@
 require_relative '../lib/rss_feed'
 
 RSpec.describe RssFeed do
-  let(:post) do
-    {
-      filename: 'my-post',
-      frontmatter: { 'page_title' => 'My Post', 'date' => '2026-05-01' },
-      content: '<h1>My Post</h1><p>This is the body of my post.</p>',
-      path: 'src/blog/my-post.html'
-    }
-  end
-
-  def items(xml)
-    Nokogiri::XML(xml).css('item')
-  end
-
   describe "#to_xml" do
-    it "includes a post's title" do
-      xml = RssFeed.new([post], site_url: 'https://www.saturnci.com').to_xml
+    context "when the feed has one post" do
+      let!(:post) do
+        {
+          filename: 'my-post',
+          frontmatter: { 'page_title' => 'My Post', 'date' => '2026-05-01' },
+          content: '<h1>My Post</h1><p>This is the body of my post.</p>'
+        }
+      end
 
-      expect(items(xml).first.css('title').text).to eq('My Post')
+      let!(:xml) { RssFeed.new([post], site_url: 'https://www.saturnci.com').to_xml }
+
+      it "includes the post's title" do
+        expect(item_text(xml, 'title')).to eq('My Post')
+      end
+
+      it "links the item to the post's URL on the site" do
+        expect(item_text(xml, 'link')).to eq('https://www.saturnci.com/my-post.html')
+      end
+
+      it "uses the post excerpt as the item description" do
+        expect(item_text(xml, 'description')).to eq('This is the body of my post.')
+      end
+
+      it "formats the publication date in RFC-822" do
+        expect(item_text(xml, 'pubDate')).to eq('Fri, 01 May 2026 00:00:00 -0000')
+      end
+
+      it "titles the channel" do
+        expect(channel_text(xml, 'title')).to eq('SaturnCI Blog')
+      end
+
+      it "links the channel to the blog page" do
+        expect(channel_text(xml, 'link')).to eq('https://www.saturnci.com/blog.html')
+      end
     end
 
-    it "links each item to the post's URL on the site" do
-      xml = RssFeed.new([post], site_url: 'https://www.saturnci.com').to_xml
+    context "when the feed has an older and a newer post" do
+      let!(:older_post) { { filename: 'older', frontmatter: { 'page_title' => 'Older', 'date' => '2026-01-01' }, content: '' } }
+      let!(:newer_post) { { filename: 'newer', frontmatter: { 'page_title' => 'Newer', 'date' => '2026-12-01' }, content: '' } }
+      let!(:xml) { RssFeed.new([older_post, newer_post], site_url: 'https://www.saturnci.com').to_xml }
 
-      expect(items(xml).first.css('link').text).to eq('https://www.saturnci.com/my-post.html')
+      it "lists the newer post first" do
+        expect(Nokogiri::XML(xml).css('item title').map(&:text)).to eq(['Newer', 'Older'])
+      end
     end
+  end
 
-    it "uses the post excerpt as the item description" do
-      xml = RssFeed.new([post], site_url: 'https://www.saturnci.com').to_xml
+  def item_text(xml, element_name)
+    Nokogiri::XML(xml).at_css("item #{element_name}").text
+  end
 
-      expect(items(xml).first.css('description').text).to eq('This is the body of my post.')
-    end
-
-    it "formats the publication date in RFC-822" do
-      xml = RssFeed.new([post], site_url: 'https://www.saturnci.com').to_xml
-
-      expect(items(xml).first.css('pubDate').text).to eq('Fri, 01 May 2026 00:00:00 -0000')
-    end
-
-    it "orders items newest first" do
-      older = post.merge(frontmatter: { 'page_title' => 'Older', 'date' => '2026-01-01' })
-      newer = post.merge(frontmatter: { 'page_title' => 'Newer', 'date' => '2026-12-01' })
-
-      xml = RssFeed.new([older, newer], site_url: 'https://www.saturnci.com').to_xml
-
-      expect(items(xml).map { |item| item.css('title').text }).to eq(['Newer', 'Older'])
-    end
-
-    it "describes the channel itself" do
-      xml = RssFeed.new([post], site_url: 'https://www.saturnci.com').to_xml
-      channel = Nokogiri::XML(xml).css('channel')
-
-      expect(channel.css('> title').text).to eq('SaturnCI Blog')
-      expect(channel.css('> link').text).to eq('https://www.saturnci.com/blog.html')
-    end
+  def channel_text(xml, element_name)
+    Nokogiri::XML(xml).at_css("channel > #{element_name}").text
   end
 end

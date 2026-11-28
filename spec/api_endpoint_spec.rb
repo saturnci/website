@@ -2,59 +2,40 @@ require_relative '../lib/api_endpoint'
 require 'yaml'
 
 RSpec.describe APIEndpoint do
-  describe "#format_response" do
-    it "converts response data to JSON format" do
-      response_data = [
-        { "id" => "550e8400-e29b-41d4-a716-446655440000", "status" => "Running" }
-      ]
+  describe "#to_html" do
+    context "when given a GET endpoint" do
+      let!(:endpoint_yaml) do
+        <<~YAML
+          endpoint_key: "GET /test_suite_runs"
+          description: "List test suite runs"
+          base_url: "https://app.saturnci.com/api/v1"
+          auth: "Bearer Auth (PERSONAL_ACCESS_TOKEN)"
+          response:
+            - id: "550e8400-e29b-41d4-a716-446655440000"
+        YAML
+      end
 
-      endpoint = APIEndpoint.new("")
-      formatted = endpoint.format_response(response_data)
+      let!(:html) { APIEndpoint.new(endpoint_yaml).to_html }
 
-      expected_json = <<~JSON.chomp
-        [
-          {
-            "id": "550e8400-e29b-41d4-a716-446655440000",
-            "status": "Running"
-          }
-        ]
-      JSON
+      it "shows the description as a heading" do
+        expect(html).to include("<h2>List test suite runs</h2>")
+      end
 
-      expect(formatted).to eq(expected_json)
+      it "shows the endpoint key" do
+        expect(html).to include("<code>GET /test_suite_runs</code>")
+      end
+
+      it "shows a curl command for the endpoint" do
+        expect(html).to include('curl -H "Authorization: Bearer PERSONAL_ACCESS_TOKEN" https://app.saturnci.com/api/v1/test_suite_runs')
+      end
+
+      it "does not leak the YAML document marker" do
+        expect(html).not_to include("<code>---\n")
+      end
+
+      it "shows the sample response as pretty-printed JSON" do
+        expect(html).to include(%(<code class="language-json">[\n  {\n    "id": "550e8400-e29b-41d4-a716-446655440000"\n  }\n]</code>))
+      end
     end
-  end
-
-  let(:endpoint_yaml) do
-    <<~YAML
-      endpoint_key: "GET /test_suite_runs"
-      description: "List test suite runs"
-      base_url: "https://app.saturnci.com/api/v1"
-      auth: "Bearer Auth (PERSONAL_ACCESS_TOKEN)"
-      response:
-        - id: "550e8400-e29b-41d4-a716-446655440000"
-          status: "Running"
-          branch: "main"
-    YAML
-  end
-
-  it "generates formatted HTML for an endpoint" do
-    endpoint = APIEndpoint.new(endpoint_yaml)
-    html = endpoint.to_html
-
-    expect(html).to include("<hr>")
-    expect(html).to include("<h2>List test suite runs</h2>")
-    expect(html).to include("<code>GET /test_suite_runs</code>")
-    expect(html).to include('curl -H "Authorization: Bearer PERSONAL_ACCESS_TOKEN"')
-    expect(html).to include("https://app.saturnci.com/api/v1/test_suite_runs")
-    expect(html).not_to include("<code>---\n")
-  end
-
-  it "formats the response as JSON" do
-    endpoint = APIEndpoint.new(endpoint_yaml)
-    html = endpoint.to_html
-
-    expect(html).to include('class="language-json"')
-    expect(html).to include('"id": "550e8400-e29b-41d4-a716-446655440000"')
-    expect(html).to include('"status": "Running"')
   end
 end

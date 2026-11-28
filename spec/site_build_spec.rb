@@ -3,81 +3,44 @@ require_relative '../lib/site_source'
 
 RSpec.describe SiteBuild do
   describe "#render_page" do
-    let(:layout_template) do
-      <<~ERB
-        <html>
-        <head><title><%= page_title %></title></head>
-        <body><%= content %></body>
-        </html>
-      ERB
+    let!(:site_build) { SiteBuild.new(SiteSource.new('src'), 'public') }
+
+    context "when the page has a page title" do
+      let!(:page) { { frontmatter: { 'page_title' => 'Test Page' }, content: '' } }
+      let!(:html) { site_build.render_page(page, '<title><%= page_title %></title>', [page]) }
+
+      it "puts the page title in the layout's title tag" do
+        expect(html).to include('<title>Test Page</title>')
+      end
     end
 
-    let(:page) do
-      {
-        filename: 'test',
-        frontmatter: { 'page_title' => 'Test Page' },
-        content: "<h1>Hello World</h1>\n<p>This is a test page.</p>",
-        path: 'test.html'
-      }
-    end
+    context "when the page has its own social preview description" do
+      let!(:page) { { frontmatter: {}, content: '' } }
+      let!(:html) { site_build.render_page(page, '<%= og_description %>', [page], og_description: "Custom description") }
 
-    let(:all_pages) { [page] }
-
-    it "injects frontmatter values into the layout template" do
-      source = double('SiteSource', pages: all_pages)
-      build = SiteBuild.new(source, 'public')
-
-      html = build.render_page(page, layout_template, all_pages)
-
-      expect(html).to include('<title>Test Page</title>')
-    end
-
-    context "when og_description is provided" do
-      it "uses the provided og_description" do
-        test_page = {
-          filename: 'my-post',
-          frontmatter: { 'page_title' => 'My Post' },
-          content: '<p>This is a blog post about testing in Rails.</p>',
-          path: 'src/blog/my-post.html'
-        }
-        layout = '<%= og_description %>'
-        source = double('SiteSource', pages: [test_page])
-        build = SiteBuild.new(source, 'public')
-
-        html = build.render_page(test_page, layout, [test_page], og_description: "Custom description")
-
+      it "uses it in the social preview" do
         expect(html).to include("Custom description")
       end
     end
 
-    context "when og_description is not provided" do
-      it "uses the default site description" do
-        test_page = {
-          filename: 'about',
-          frontmatter: { 'page_title' => 'About' },
-          content: '<p>About us.</p>',
-          path: 'src/pages/about.html'
-        }
-        layout = '<%= og_description %>'
-        source = double('SiteSource', pages: [test_page])
-        build = SiteBuild.new(source, 'public')
+    context "when the page has no social preview description" do
+      let!(:page) { { frontmatter: {}, content: '' } }
+      let!(:html) { site_build.render_page(page, '<%= og_description %>', [page]) }
 
-        html = build.render_page(test_page, layout, [test_page])
-
+      it "falls back to the site-wide description" do
         expect(html).to include(SiteBuild::DEFAULT_OG_DESCRIPTION)
       end
     end
   end
 
   describe "#decorate_blog_post_content" do
-    it "appends an author blurb" do
-      source = double('SiteSource', pages: [], path: 'src')
-      build = SiteBuild.new(source, 'public')
+    context "when given a blog post's content" do
+      let!(:content) { "<h1>Test Post</h1>\n  <div class=\"page-content\">\n  </div>\n</div>" }
+      let!(:decorated_content) { SiteBuild.new(SiteSource.new('src'), 'public').decorate_blog_post_content(content) }
 
-      content = "<h1>Test Post</h1>\n  <div class=\"page-content\">\n    <p>Some content.</p>\n  </div>\n</div>"
-      result = build.decorate_blog_post_content(content)
-
-      expect(result).to include('class="author-blurb"')
+      it "appends an author blurb" do
+        expect(decorated_content).to include('class="author-blurb"')
+      end
     end
   end
 end

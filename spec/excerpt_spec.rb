@@ -24,8 +24,7 @@ RSpec.describe Excerpt do
 
         result = Excerpt.from_html(html)
 
-        expect(result).to end_with("...")
-        expect(result.length).to eq(160 + "...".length)
+        expect(result).to eq("#{'a' * 160}...")
       end
     end
   end
