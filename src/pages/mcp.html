@@ -1,0 +1,49 @@
+---
+page_title: MCP
+nav: docs
+---
+
+<div class="container page-container">
+  <h1>MCP</h1>
+
+  <div class="page-content">
+    <h2>Connecting</h2>
+
+    <p>
+      You'll need a <a href="./api-authentication.html">personal access token</a>.
+    </p>
+
+    <p>Endpoint:</p>
+
+    <pre><code>https://app.saturnci.com/mcp</code></pre>
+
+    <p>Claude Code:</p>
+
+    <pre><code class="language-bash">claude mcp add --transport http saturnci https://app.saturnci.com/mcp \
+  --header "Authorization: Bearer PERSONAL_ACCESS_TOKEN"</code></pre>
+
+    <h2>Tools</h2>
+
+    <h3><code>job_run_status</code></h3>
+
+    <table>
+      <thead>
+        <tr><th>Argument</th><th>Type</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>job_run_id</code></td><td>string</td><td>The job run's ID</td></tr>
+      </tbody>
+    </table>
+
+    <h3><code>job_runs_for_commit</code></h3>
+
+    <table>
+      <thead>
+        <tr><th>Argument</th><th>Type</th><th>Description</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>commit_hash</code></td><td>string</td><td>The full 40-character commit hash</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
